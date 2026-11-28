@@ -42,6 +42,45 @@ Authorization  <redacted>
 
 [A credential helper](../../examples/credential-helper/README.md) shows how to write one, and [Credential helpers](../advanced/credential-helpers.md) how they're chosen.
 
+## OAuth
+
+When an agent's card names an `oauth2` or `openIdConnect` security scheme, or the agent answers `401` with a Bearer challenge, `a2a` can sign you in and store the grant. OAuth is off by default.
+
+| Command or setting | What it does |
+|---|---|
+| `a2a auth login <ref>` | Signs in through the browser, with a loopback redirect to `http://127.0.0.1:<port>/oauth/callback`, and stores the grant. `--device` prints a URL and a code instead. |
+| `--oauth cached` | Sends stored grants and refreshes them, but never starts a sign-in. Suits scripts and coding agents. |
+| `--oauth auto` | Also signs in when an agent requires it and a terminal is attached. |
+| `oauth-clients` | The client ID to use with an authorization server, and the scopes to ask for when the agent names none. |
+
+`a2a auth list` shows the stored grants and `a2a auth logout` removes them. [auth login](../reference/commands/auth.md#a2a-auth-login) covers every option.
+
+### Microsoft Entra ID
+
+Agents behind Microsoft Entra ID, such as [Microsoft Copilot Studio agents published on the A2A channel](https://learn.microsoft.com/microsoft-copilot-studio/agents-experience/publication-channels-mcp-agent-to-agent), need a client registered in their tenant. Entra doesn't support Client ID Metadata Documents, so without one `a2a` stops with `no client in oauth-clients matches the authorization server`. Register an app with:
+
+- the delegated permission the agent's card asks for, with consent granted;
+- the redirect URI `http://127.0.0.1/oauth/callback` on the mobile and desktop platform (Entra ignores the port of a loopback redirect);
+- public client flows allowed, if you sign in with `--device`.
+
+Then add it to `~/.config/a2a-cli/config.yaml`:
+
+```yaml
+oauth: cached
+oauth-clients:
+  - authority: https://login.microsoftonline.com/<tenant-id>/v2.0
+    client_id: <application-id>
+    omit_resource: true
+```
+
+`omit_resource: true` is required: Entra rejects a `resource` parameter sent with scopes (`AADSTS9010010`). Entra also issues a refresh token only for `offline_access`, which cards don't name, so ask for it with the card's scope when you sign in. For a Copilot Studio agent, pass the Agent Card URL from the channel dialog; its agent URL serves no card.
+
+```bash
+CARD=https://api.powerplatform.com/copilotstudio-a2a/tenants/<tenant-id>/environments/<environment-id>/agents/<agent>/.well-known/agent-card.json
+a2a auth login "$CARD" --scope https://api.powerplatform.com/copilotstudio-a2a/MCS.InvokeAsA2A --scope offline_access
+a2a send -a "$CARD" "What can you do?"
+```
+
 ## Storing secrets
 
 `config show` redacts `--auth` and `Authorization` parameters, but a `.env` file stores them in plain text. Keep tokens in the environment, a private `~/.config/a2a-cli` file, or a helper. `--credential-helper` is ignored when it comes from a project `.env`, so a cloned repository can't make `a2a` run a helper of its choice. [Security](../advanced/security.md) lists what a project `.env` can set.
