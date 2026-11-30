@@ -46,9 +46,15 @@ FENCE = re.compile(r"^\s*(```|~~~)")
 NOT_PROSE = re.compile(r"^\s*([#>|!<*+-]|\d+\.|```|~~~)")
 DESCRIPTION_MAX = 160
 # Pages whose sections stay out of the navigation.
-HIDE_TOC = ("index.md", "examples/index.md", "lessons/index.md")
+HIDE_TOC = (
+    "index.md",
+    "examples/index.md",
+    "lessons/index.md",
+    "privacy.md",
+    "terms.md",
+)
 # Pages shown without the navigation sidebar.
-HIDE_NAV = ("index.md",)
+HIDE_NAV = ("index.md", "privacy.md", "terms.md")
 
 
 def site_path(repo_path):
@@ -76,7 +82,9 @@ def rewrite_target(target, src_repo_file, dst_site_file):
     if repo_path.startswith(".."):
         sys.exit(f"error: {src_repo_file}: relative link escapes repository: {target}")
     if not os.path.exists(os.path.join(REPO, repo_path)):
-        sys.exit(f"error: {src_repo_file}: target not found: {target} (resolved to {repo_path})")
+        sys.exit(
+            f"error: {src_repo_file}: target not found: {target} (resolved to {repo_path})"
+        )
     mapped = site_path(repo_path)
     if mapped is None or not mapped.endswith(SERVED):
         kind = "tree" if os.path.isdir(os.path.join(REPO, repo_path)) else "blob"
@@ -154,7 +162,9 @@ def main(out):
                     meta = []
                     desc = description(text)
                     if desc:
-                        meta.append(f"description: {json.dumps(desc, ensure_ascii=False)}")
+                        meta.append(
+                            f"description: {json.dumps(desc, ensure_ascii=False)}"
+                        )
                     hide = []
                     if any(fnmatch.fnmatch(site_file, p) for p in HIDE_NAV):
                         hide.append("navigation")
