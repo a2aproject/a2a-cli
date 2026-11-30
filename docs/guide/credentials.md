@@ -1,13 +1,13 @@
 # Credentials
 
-Agents that need credentials read them from request headers. `a2a` sends them from a flag, or asks a credential helper for them per agent.
+Agents that need credentials read them from request headers. `a2a` sends them from a flag, asks a credential helper for them per agent, or signs in with [OAuth](#oauth).
 
 | Option | Sends |
 |---|---|
 | `--auth "<value>"` | `Authorization: <value>` on every request. |
 | `--svc-param key=value` | Any header, repeatable. `key:value` works too. |
 | `--credential-helper [scope=]path` | The headers a helper program returns for the agent's URL. |
-| `a2a auth get <url>` | Prints which helper answers for a URL and the header names it returns. |
+| `a2a auth get <url>` | Prints which helper answers for a URL, the header names it returns, and the OAuth grants stored for it. |
 
 ```bash
 a2a send -a https://agent.example.com --auth "Bearer $TOKEN" "hello"
@@ -53,7 +53,9 @@ When an agent's card names an `oauth2` or `openIdConnect` security scheme, or th
 | `--oauth auto` | Also signs in when an agent requires it and a terminal is attached. |
 | `oauth-clients` | The client ID to use with an authorization server, and the scopes to ask for when the agent names none. |
 
-`a2a auth list` shows the stored grants and `a2a auth logout` removes them. [auth login](../reference/commands/auth.md#a2a-auth-login) covers every option.
+OAuth doesn't run when `--auth`, `--svc-param` or a credential helper already supplies `Authorization`, so a leftover `A2ACLI_AUTH` in a `.env` is sent instead of the stored grant.
+
+`a2a auth list` shows the stored grants and `a2a auth logout` removes them. [auth login](../reference/commands/auth.md#a2a-auth-login) covers every option, and [Configuration](../reference/configuration.md) lists the fields of an `oauth-clients` entry.
 
 ### Microsoft Entra ID
 
