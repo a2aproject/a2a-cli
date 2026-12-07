@@ -82,6 +82,11 @@ or CIMD URL&gt;","scopes":[...]}, and in config files as a list of such objects.
 that reject it.
 When none matches a server that supports Client ID Metadata Documents, a2a uses
 https://a2a-protocol.org/oauth/a2a-cli.json.
+For agents that advertise Google OpenID Connect
+(https://accounts.google.com/.well-known/openid-configuration), a2a uses its
+built-in Google OAuth client unless --oauth-clients configures one for
+https://accounts.google.com. When the agent also advertises RFC 8693 token
+exchange, a2a exchanges the Google ID token for an agent-scoped access token.
 
 ```
 a2a auth login [agent-ref] [flags]

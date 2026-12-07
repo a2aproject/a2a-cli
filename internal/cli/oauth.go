@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -29,6 +30,7 @@ import (
 
 	"github.com/a2aproject/a2a-cli/internal/clierr"
 	"github.com/a2aproject/a2a-cli/internal/credhelper"
+	"github.com/a2aproject/a2a-cli/internal/googleoidc"
 	"github.com/a2aproject/a2a-cli/internal/oauthstore"
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/a2aproject/a2a-go/v2/a2aclient"
@@ -76,16 +78,28 @@ func (g *globalConfig) initOAuth(d deps) error {
 		if err != nil {
 			return err
 		}
+		var locker oauth.Locker
+		if l, ok := store.(oauth.Locker); ok {
+			locker = l
+		}
+		hc := &http.Client{Transport: baseTransport{g}}
+		googleCfg := googleoidc.DefaultConfig()
+		if d.googleOIDC != nil {
+			googleCfg = *d.googleOIDC
+		}
+		gc := googleoidc.New(googleCfg, hc, store, locker)
+		userClients := g.oauthClients.Registrations()
+		if gc.Enabled() && !gc.UserConfigured(userClients) {
+			g.googleOIDC = gc
+		} else {
+			g.googleOIDC = nil
+		}
 		g.oauth = &oauth.Manager{
-			Clients:         g.oauthClients.Registrations(),
+			Clients:         gc.MergeRegistrations(userClients),
 			DefaultClientID: g.oauthDefaultClientID,
 			Store:           store,
-			HTTPClient:      &http.Client{Transport: baseTransport{g}},
-		}
-		// The grant store's file lock serializes refreshes with other a2a
-		// processes.
-		if l, ok := store.(oauth.Locker); ok {
-			g.oauth.Locker = l
+			Locker:          locker,
+			HTTPClient:      hc,
 		}
 		return nil
 	}
@@ -257,6 +271,11 @@ func (g *globalConfig) cardToken(ctx context.Context, cardURL string) string {
 	if !g.oauthEnabled() || g.cardAuthorization(ctx, cardURL) {
 		return ""
 	}
+	if g.googleOIDC != nil {
+		if err := g.googleOIDC.RefreshIfNeeded(ctx, cardURL); err != nil {
+			g.logf("refreshing Google OIDC grant for %s failed: %v", clierr.RedactURL(cardURL), err)
+		}
+	}
 	token, err := g.oauth.Token(ctx, cardURL)
 	if err != nil {
 		if !errors.Is(err, oauth.ErrGrantNotFound) {
@@ -324,25 +343,40 @@ func (g *globalConfig) signIn(ctx context.Context, d deps, req *oauth.Requiremen
 			d.openURL(u)
 		}
 	}
-	so := oauth.SignInOptions{
-		Scopes:       opts.scopes,
-		RedirectPath: callbackPath,
-		ShowCode: func(dc oauth.DeviceCode) {
-			_, _ = fmt.Fprintf(g.stderr(), "To authorize, open: %s\nEnter code: %s\n", dc.VerificationURI, dc.UserCode)
-			if dc.VerificationURIComplete != "" {
-				open(dc.VerificationURIComplete)
-			} else {
-				open(dc.VerificationURI)
-			}
-		},
+	showURL := func(u string) {
+		_, _ = fmt.Fprintf(g.stderr(), "To authorize, open:\n%s\n", u)
+		open(u)
 	}
-	if !opts.device {
-		so.ShowURL = func(u string) {
-			_, _ = fmt.Fprintf(g.stderr(), "To authorize, open:\n%s\n", u)
-			open(u)
+
+	var (
+		grant *oauth.Grant
+		err   error
+	)
+	if g.googleOIDC != nil && g.googleOIDC.HandlesIssuer(req.Endpoints.Issuer) {
+		grant, err = g.googleOIDC.SignIn(ctx, req, googleoidc.SignInOptions{
+			Scopes:       opts.scopes,
+			RedirectPath: callbackPath,
+			Device:       opts.device,
+			ShowURL:      showURL,
+		})
+	} else {
+		so := oauth.SignInOptions{
+			Scopes:       opts.scopes,
+			RedirectPath: callbackPath,
+			ShowCode: func(dc oauth.DeviceCode) {
+				_, _ = fmt.Fprintf(g.stderr(), "To authorize, open: %s\nEnter code: %s\n", dc.VerificationURI, dc.UserCode)
+				if dc.VerificationURIComplete != "" {
+					open(dc.VerificationURIComplete)
+				} else {
+					open(dc.VerificationURI)
+				}
+			},
 		}
+		if !opts.device {
+			so.ShowURL = showURL
+		}
+		grant, err = g.oauth.SignIn(ctx, req, so)
 	}
-	grant, err := g.oauth.SignIn(ctx, req, so)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return nil, clierr.AuthFailed(fmt.Sprintf("authorization of %s timed out after %s", req.Resource, d.authTimeout), err)
@@ -561,23 +595,206 @@ func (p oauthPlugin) WrapCall(next a2aclient.CallHandler) a2aclient.CallHandler 
 			return next(ctx, req)
 		}
 		return func(yield func(any, error) bool) {
+			if len(req.ServiceParams.Get("authorization")) == 0 && p.cfg.googleOIDC != nil && googleoidc.CanSendToken(req.BaseURL, req.ProtocolBinding) {
+				if handled := p.tryDirectGoogleOIDC(ctx, req, next, yield); handled {
+					return
+				}
+			}
 			sent := false
 			call := p.inner.WrapCall(func(ctx context.Context, r a2aclient.Request) iter.Seq2[any, error] {
 				sent = true
 				return next(ctx, r)
 			})
+			first := true
 			for v, err := range call(ctx, req) {
 				if err != nil && !sent && blocksCall(err) && p.cfg.explicitCredentials(req.BaseURL) {
 					p.cfg.logf("sending the request to %s without OAuth: other credentials are configured (%v)", req.BaseURL, err)
 					p.sendWithout(ctx, req, next, err, yield)
 					return
 				}
+				if first && err != nil && sent && !isSignInRequired(err) && len(req.ServiceParams.Get("authorization")) == 0 && p.cardGoogleOIDCSignIn(ctx, req, err, yield) {
+					return
+				}
+				first = false
 				if !yield(v, err) {
 					return
 				}
 			}
 		}
 	}
+}
+
+// tryDirectGoogleOIDC attaches and refreshes a stored direct Google OIDC ID
+// token grant (one that refreshes at Google with client_secret rather than
+// through a2a-go's public-client refresh). It returns true if it handled the
+// call and yielded its results.
+func (p oauthPlugin) tryDirectGoogleOIDC(ctx context.Context, req a2aclient.Request, next a2aclient.CallHandler, yield func(any, error) bool) bool {
+	grant, err := p.cfg.googleOIDC.FindDirectRefreshGrant(ctx, req.BaseURL)
+	if err != nil {
+		p.cfg.logf("looking up Google OIDC grant for %s failed: %v", req.BaseURL, err)
+		return false
+	}
+	if grant == nil {
+		return false
+	}
+	fresh, err := p.cfg.googleOIDC.EnsureFresh(ctx, grant)
+	if err != nil {
+		yield(nil, &oauth.FailureError{Err: err})
+		return true
+	}
+	if fresh == nil {
+		return false
+	}
+
+	attempt := func(g *oauth.Grant) (error, bool) {
+		first := true
+		for v, callErr := range next(ctx, withBearerToken(req, g.AccessToken)) {
+			if first && callErr != nil {
+				return callErr, true
+			}
+			first = false
+			if !yield(v, callErr) {
+				return nil, false
+			}
+		}
+		return nil, true
+	}
+
+	callErr, more := attempt(fresh)
+	if callErr == nil || !more {
+		return true
+	}
+	if !errors.Is(callErr, a2a.ErrUnauthenticated) || !challengesBearer(callErr) {
+		yield(nil, callErr)
+		return true
+	}
+	if code := bearerChallengeError(callErr); code != "" && code != "invalid_token" {
+		if code == "insufficient_scope" {
+			yield(nil, &oauth.SignInRequiredError{
+				Requirement: &oauth.Requirement{Endpoints: fresh.Endpoints, Resource: fresh.Resource, Scopes: fresh.Scopes},
+				Reason:      "the agent asked for more scopes than the stored grant has",
+				Err:         callErr,
+			})
+			return true
+		}
+		yield(nil, callErr)
+		return true
+	}
+
+	refreshed, rerr := p.cfg.googleOIDC.RefreshRejected(ctx, fresh.ID(), fresh.AccessToken)
+	if rerr != nil {
+		yield(nil, &oauth.FailureError{Err: rerr})
+		return true
+	}
+	if refreshed == nil {
+		yield(nil, &oauth.SignInRequiredError{
+			Requirement: &oauth.Requirement{Endpoints: fresh.Endpoints, Resource: fresh.Resource, Scopes: fresh.Scopes},
+			Reason:      "the agent rejected the stored grant",
+			Err:         callErr,
+		})
+		return true
+	}
+
+	retryErr, more := attempt(refreshed)
+	if retryErr == nil || !more {
+		return true
+	}
+	if errors.Is(retryErr, a2a.ErrUnauthenticated) && challengesBearer(retryErr) {
+		yield(nil, &oauth.SignInRequiredError{
+			Requirement: &oauth.Requirement{Endpoints: refreshed.Endpoints, Resource: refreshed.Resource, Scopes: refreshed.Scopes},
+			Reason:      "the agent rejected the stored grant",
+			Err:         retryErr,
+		})
+		return true
+	}
+	yield(nil, retryErr)
+	return true
+}
+
+// cardGoogleOIDCSignIn converts a 401 Bearer challenge into a SignInRequiredError
+// when the agent card advertises Google OpenID Connect as an optional scheme
+// alongside another credential (such as pairing) and the agent's 401 metadata
+// only lists RFC 8693 token exchange (which a2a-go's challenge discovery skips).
+func (p oauthPlugin) cardGoogleOIDCSignIn(ctx context.Context, req a2aclient.Request, err error, yield func(any, error) bool) bool {
+	if p.cfg.googleOIDC == nil || !googleoidc.CanSendToken(req.BaseURL, req.ProtocolBinding) {
+		return false
+	}
+	if !errors.Is(err, a2a.ErrUnauthenticated) || !challengesBearer(err) || !p.cfg.googleOIDC.CardHasGoogleOIDC(req.Card) {
+		return false
+	}
+	r, derr := p.cfg.oauth.Discover(ctx, req.BaseURL, req.Card)
+	if derr != nil || r == nil {
+		return false
+	}
+	yield(nil, &oauth.SignInRequiredError{Requirement: r, Err: err})
+	return true
+}
+
+func withBearerToken(req a2aclient.Request, token string) a2aclient.Request {
+	params := make(a2aclient.ServiceParams, len(req.ServiceParams)+1)
+	for k, v := range req.ServiceParams {
+		params[k] = slices.Clone(v)
+	}
+	params.Append("Authorization", "Bearer "+token)
+	req.ServiceParams = params
+	return req
+}
+
+func isSignInRequired(err error) bool {
+	var sr *oauth.SignInRequiredError
+	return errors.As(err, &sr)
+}
+
+func bearerChallengeError(err error) string {
+	var ae *a2a.Error
+	if !errors.As(err, &ae) {
+		return ""
+	}
+	for k, values := range ae.ServiceParams {
+		if !strings.EqualFold(k, "WWW-Authenticate") {
+			continue
+		}
+		for _, v := range values {
+			inBearer := false
+			for _, part := range splitChallengeList(v) {
+				trimmed := strings.TrimSpace(part)
+				if trimmed == "" {
+					continue
+				}
+				spaceIdx := strings.IndexByte(trimmed, ' ')
+				eqIdx := strings.IndexByte(trimmed, '=')
+				var param string
+				if eqIdx == -1 || (spaceIdx != -1 && spaceIdx < eqIdx) {
+					scheme := trimmed
+					if spaceIdx != -1 {
+						scheme = trimmed[:spaceIdx]
+						param = strings.TrimSpace(trimmed[spaceIdx+1:])
+					}
+					inBearer = strings.EqualFold(scheme, "bearer")
+				} else if inBearer {
+					param = trimmed
+				}
+				if inBearer && param != "" {
+					if code := parseChallengeParam(param, "error"); code != "" {
+						return code
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func parseChallengeParam(param, name string) string {
+	k, v, ok := strings.Cut(param, "=")
+	if !ok || !strings.EqualFold(strings.TrimSpace(k), name) {
+		return ""
+	}
+	v = strings.TrimSpace(v)
+	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+		v = v[1 : len(v)-1]
+	}
+	return v
 }
 
 // sendWithout sends a call the OAuth plugin refused to send with blocked, with

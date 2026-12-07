@@ -36,6 +36,7 @@ import (
 	"github.com/a2aproject/a2a-cli/internal/credhelper"
 	"github.com/a2aproject/a2a-cli/internal/discover"
 	"github.com/a2aproject/a2a-cli/internal/flagparse"
+	"github.com/a2aproject/a2a-cli/internal/googleoidc"
 	"github.com/a2aproject/a2a-cli/internal/oauthstore"
 	"github.com/a2aproject/a2a-cli/internal/output"
 	"github.com/a2aproject/a2a-cli/internal/polling"
@@ -69,6 +70,8 @@ type deps struct {
 	authTimeout time.Duration
 	// keyring replaces the OS keychain used by --oauth-store keychain.
 	keyring oauthstore.Keyring
+	// googleOIDC overrides the built-in Google OAuth Desktop client for tests.
+	googleOIDC *googleoidc.Config
 }
 
 func (d *deps) setDefaults() {
@@ -124,6 +127,7 @@ type globalConfig struct {
 	oauthDefaultClientID string
 	oauthStore           string
 	oauth                *oauth.Manager
+	googleOIDC           *googleoidc.Client
 	// buildOAuth sets oauth; initOAuth defines it.
 	buildOAuth func() error
 	// resolvedCard is the agent card of the last client created, for error
