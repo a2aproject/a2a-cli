@@ -127,7 +127,7 @@ See [Streaming and Timeouts](../advanced/streaming.md) for what `--timeout` boun
 
 ```text
 Error: task "4f2a1c" failed
-hint: run `a2a task get <task-id> --history` to see the agent's error
+hint: run `a2a task get <task-id> --history 10` to see the agent's error
 ```
 
 | Exit | Code | State |
