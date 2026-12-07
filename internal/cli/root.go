@@ -145,6 +145,10 @@ type globalConfig struct {
 
 	pluginsEnabled bool
 
+	// agentFlags repeat the command-line flags that select the agent in the
+	// resume hint of an interrupted task.
+	agentFlags string
+
 	bindings []clicfg.FlagBinding
 	store    *clicfg.Store
 	errOut   io.Writer
@@ -269,7 +273,7 @@ func newRootCmd(cfg *globalConfig, deps deps) (*cobra.Command, error) {
 		default:
 			return clierr.Usage(fmt.Sprintf("invalid --output %q (want text or json)", cfg.output))
 		}
-		cfg.AgentFlags = agentFlags(cfg)
+		cfg.agentFlags = agentFlags(cfg)
 
 		return cfg.initEventHandlers(cmd)
 	}

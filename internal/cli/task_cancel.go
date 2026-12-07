@@ -21,6 +21,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/a2aproject/a2a-cli/internal/flagparse"
+	"github.com/a2aproject/a2a-cli/internal/output"
 	"github.com/a2aproject/a2a-go/v2/a2a"
 )
 
@@ -54,7 +55,7 @@ func newTaskCancelCmd(cfg *globalConfig) *cobra.Command {
 				return fmt.Errorf("failed to cancel task %s: %w", args[0], err)
 			}
 
-			if err := cfg.PrintEvent(task); err != nil {
+			if err := cfg.PrintEvent(task, output.WithResumeAgentFlags(cfg.agentFlags)); err != nil {
 				return fmt.Errorf("failed to print task: %w", err)
 			}
 			return nil

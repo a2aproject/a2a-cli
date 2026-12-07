@@ -382,8 +382,7 @@ func TestPrintEventResumeHintNamesTheAgent(t *testing.T) {
 			t.Parallel()
 			var buf bytes.Buffer
 			p := NewPrinter(&buf, ModeText)
-			p.AgentFlags = tc.agentFlags
-			if err := p.PrintEvent(task); err != nil {
+			if err := p.PrintEvent(task, WithResumeAgentFlags(tc.agentFlags)); err != nil {
 				t.Fatalf("PrintEvent() error = %v, want nil", err)
 			}
 			if !strings.HasSuffix(buf.String(), tc.want) {
