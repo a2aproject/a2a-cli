@@ -34,7 +34,7 @@ a2a send \
 
 `--file-part notes.txt` reads the file and sends its bytes, with `notes.txt` as its name and `text/plain` as its media type, guessed from the extension. A URL in its place, such as `--file-part https://example.com/spec.pdf`, is sent as a link for the agent to fetch.
 
-`--data-part order.json` sends the file's JSON as structured data. It also takes the JSON itself:
+`--data-part order.json` sends the file's JSON as structured data. Task history keeps this JSON beside the user message's text, so you can see what you sent. It also takes the JSON itself:
 
 ```bash
 a2a send --data-part '{"id": 1042, "items": 3}' "How many items are in this order?"

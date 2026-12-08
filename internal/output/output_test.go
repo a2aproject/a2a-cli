@@ -231,6 +231,21 @@ func TestPrintEventTextOutputDataParts(t *testing.T) {
 			want: "Task:     task-1\nStatus:   completed\nHistory:\n  [agent] Running ls\n",
 		},
 		{
+			name: "task history keeps user data and hides agent data",
+			event: &a2a.Task{ID: "task-1", Status: a2a.TaskStatus{State: a2a.TaskStateCompleted}, History: []*a2a.Message{
+				{Role: a2a.MessageRoleUser, Parts: a2a.ContentParts{a2a.NewTextPart("Process this order"), a2a.NewDataPart(map[string]any{"order_id": "order-1"})}},
+				agentMessage(a2a.NewTextPart("Running ls"), toolCall),
+			}},
+			want: "Task:     task-1\nStatus:   completed\nHistory:\n  [user] Process this order {\"order_id\":\"order-1\"}\n  [agent] Running ls\n",
+		},
+		{
+			name: "user message keeps data next to text",
+			event: &a2a.Message{Role: a2a.MessageRoleUser, Parts: a2a.ContentParts{
+				a2a.NewTextPart("Process this order"), a2a.NewDataPart(map[string]any{"order_id": "order-1"}),
+			}},
+			want: "[user] Process this order {\"order_id\":\"order-1\"}\n",
+		},
+		{
 			name: "status update shows only text",
 			event: &a2a.TaskStatusUpdateEvent{Status: a2a.TaskStatus{
 				State:   a2a.TaskStateWorking,

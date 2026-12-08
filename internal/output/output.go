@@ -382,9 +382,9 @@ func MessageText(msg *a2a.Message) string {
 }
 
 // messageDisplayText renders a message for text output. When the message has
-// nonblank text, its data parts are left out: -o json shows them.
+// nonblank agent text, its data parts are left out: -o json shows them.
 func messageDisplayText(msg *a2a.Message) string {
-	if !slices.ContainsFunc(msg.Parts, func(part *a2a.Part) bool {
+	if msg.Role != a2a.MessageRoleAgent || !slices.ContainsFunc(msg.Parts, func(part *a2a.Part) bool {
 		return strings.TrimSpace(part.Text()) != ""
 	}) {
 		return MessageText(msg)

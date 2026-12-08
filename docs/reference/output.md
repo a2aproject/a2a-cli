@@ -119,7 +119,7 @@ Parts are rendered as follows and separated by one space. In artifacts, adjacent
 | Part | Rendering |
 | --- | --- |
 | Text | The text |
-| Data | Compact JSON, except in a message that also contains nonblank text; use `-o json` to retain all parts |
+| Data | Compact JSON, except in an agent message that also contains nonblank text; user messages keep their data parts, and `-o json` retains all parts |
 | File | `file:`, the file name if any, and in parentheses the media type, the size of inline bytes (`512 B`, `1.5 KiB`) and the URL, each when present |
 
 ```text
