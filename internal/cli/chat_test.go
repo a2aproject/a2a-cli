@@ -481,3 +481,32 @@ func TestChatInterrupt(t *testing.T) {
 		}
 	})
 }
+
+func TestChatReportsAFailedTurnInBothModes(t *testing.T) {
+	t.Parallel()
+	for _, stream := range []bool{false, true} {
+		stream := stream
+		name := "plain"
+		if stream {
+			name = "stream"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			agent, url := startChatAgent(t, a2a.TaskStateFailed, a2a.TaskStateCompleted)
+			args := []string{"first"}
+			if stream {
+				args = append(args, "--stream")
+			}
+			_, stderr, err := runChat(t, url, true, "second\n/quit\n", args...)
+			if err != nil {
+				t.Fatalf("a2a chat error = %v, want nil: the session continues after a failed turn", err)
+			}
+			if len(agent.requests) != 2 {
+				t.Fatalf("turns = %d, want 2: the session must survive a failed turn", len(agent.requests))
+			}
+			if !strings.Contains(stderr, "task get") {
+				t.Fatalf("a2a chat stderr = %q, want the failed-task hint in both modes", stderr)
+			}
+		})
+	}
+}
