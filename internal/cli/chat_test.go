@@ -485,7 +485,6 @@ func TestChatInterrupt(t *testing.T) {
 func TestChatReportsAFailedTurnInBothModes(t *testing.T) {
 	t.Parallel()
 	for _, stream := range []bool{false, true} {
-		stream := stream
 		name := "plain"
 		if stream {
 			name = "stream"
