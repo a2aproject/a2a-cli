@@ -19,6 +19,7 @@ import (
 
 	"github.com/a2aproject/a2a-cli/internal/fileparts"
 	"github.com/a2aproject/a2a-cli/internal/flagparse"
+	"github.com/a2aproject/a2a-cli/internal/output"
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/spf13/cobra"
 )
@@ -49,7 +50,7 @@ func (g *globalConfig) initEventHandlers(cmd *cobra.Command) error {
 
 	g.handlers = append(g.handlers,
 		func(e a2a.Event) error {
-			if err := g.Printer.PrintEvent(e); err != nil {
+			if err := g.Printer.PrintEvent(e, output.WithResumeAgentFlags(g.agentFlags)); err != nil {
 				return fmt.Errorf("failed to print event: %w", err)
 			}
 			return nil

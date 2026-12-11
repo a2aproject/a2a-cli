@@ -113,10 +113,24 @@ func (p *Printer) PrintCard(card *a2a.AgentCard) error {
 	return err
 }
 
+// EventOption configures how PrintEvent renders an event.
+type EventOption func(*eventOptions)
+
+type eventOptions struct {
+	resumeAgentFlags string
+}
+
+// WithResumeAgentFlags sets the flags that select the agent, ready to paste
+// into a shell, repeated in the resume hint of an interrupted task. Leave them
+// empty when the agent comes from the environment or a config file.
+func WithResumeAgentFlags(flags string) EventOption {
+	return func(o *eventOptions) { o.resumeAgentFlags = flags }
+}
+
 // PrintEvent writes a streaming event in the configured Mode. In ModeJson each
 // event is an indented record; in ModeJSONL each event is one compact object per
 // line.
-func (p *Printer) PrintEvent(event a2a.Event) error {
+func (p *Printer) PrintEvent(event a2a.Event, opts ...EventOption) error {
 	if p.IsJSON() {
 		return p.jsonEncoder().Encode(a2a.StreamResponse{Event: event})
 	}
@@ -138,7 +152,11 @@ func (p *Printer) PrintEvent(event a2a.Event) error {
 			s = fmt.Sprintf("[status] %s\n", state)
 		}
 	case *a2a.Task:
-		s = formatTask(e) + formatResumeHint(e)
+		var o eventOptions
+		for _, opt := range opts {
+			opt(&o)
+		}
+		s = formatTask(e) + formatResumeHint(e, o.resumeAgentFlags)
 	case *a2a.Message:
 		s = formatMessage(e)
 	default:
@@ -337,20 +355,24 @@ func formatTask(task *a2a.Task) string {
 }
 
 // formatResumeHint returns a copy-pasteable command to continue or reply to a task.
-func formatResumeHint(task *a2a.Task) string {
+// agentFlags select the agent, if the environment or config doesn't.
+func formatResumeHint(task *a2a.Task, agentFlags string) string {
 	if task.ID == "" {
 		return ""
 	}
 	if task.Status.State != a2a.TaskStateInputRequired && task.Status.State != a2a.TaskStateAuthRequired {
 		return ""
 	}
+	if agentFlags != "" {
+		agentFlags += " "
+	}
 	if task.Status.State == a2a.TaskStateInputRequired {
 		if data := structuredResumeData(task.Status.Message); data != "" {
 			quoted := "'" + strings.ReplaceAll(data, "'", "'\"'\"'") + "'"
-			return fmt.Sprintf("\n\nResume:     a2a send --task-id %s --data-part %s\n", task.ID, quoted)
+			return fmt.Sprintf("\n\nResume:     a2a send %s--task-id %s --data-part %s\n", agentFlags, task.ID, quoted)
 		}
 	}
-	return fmt.Sprintf("\n\nResume:     a2a send --task-id %s %q\n", task.ID, "<reply>")
+	return fmt.Sprintf("\n\nResume:     a2a send %s--task-id %s %q\n", agentFlags, task.ID, "<reply>")
 }
 
 func formatMessage(msg *a2a.Message) string {

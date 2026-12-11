@@ -357,3 +357,37 @@ func TestPrintCardInterfaces(t *testing.T) {
 		})
 	}
 }
+
+func TestPrintEventResumeHintNamesTheAgent(t *testing.T) {
+	t.Parallel()
+
+	task := &a2a.Task{ID: "t1", Status: a2a.TaskStatus{State: a2a.TaskStateInputRequired}}
+	testCases := []struct {
+		name       string
+		agentFlags string
+		want       string
+	}{
+		{
+			name:       "agent flags",
+			agentFlags: "-a https://agent.example.com",
+			want:       "Resume:     a2a send -a https://agent.example.com --task-id t1 \"<reply>\"\n",
+		},
+		{
+			name: "agent from config",
+			want: "Resume:     a2a send --task-id t1 \"<reply>\"\n",
+		},
+	}
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var buf bytes.Buffer
+			p := NewPrinter(&buf, ModeText)
+			if err := p.PrintEvent(task, WithResumeAgentFlags(tc.agentFlags)); err != nil {
+				t.Fatalf("PrintEvent() error = %v, want nil", err)
+			}
+			if !strings.HasSuffix(buf.String(), tc.want) {
+				t.Fatalf("PrintEvent() = %q, want suffix %q", buf.String(), tc.want)
+			}
+		})
+	}
+}
