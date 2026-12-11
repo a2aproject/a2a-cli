@@ -44,7 +44,7 @@ const (
 	// DNS, connection, TLS, reset, broken pipe. Exit 3.
 	CodeIO = "A2ACLI_ERR_IO"
 	// CodeCardInvalid marks a card that was reached but is not usable — a
-	// non-OK status or a malformed body. Exit 4.
+	// non-OK status other than 403, or a malformed body. Exit 4.
 	CodeCardInvalid = "A2ACLI_ERR_CARD_INVALID"
 	// CodeTimeout marks a --timeout that expired before a terminal state; exit 5.
 	CodeTimeout = "A2ACLI_ERR_TIMEOUT"
@@ -52,8 +52,8 @@ const (
 	// does not have and could not obtain without user interaction. Exit 4. It is
 	// not named AUTH_REQUIRED because that is a task state, which exits 0.
 	CodeCredentialsMissing = "A2ACLI_ERR_CREDENTIALS_MISSING"
-	// CodeAuthFailed marks a failed authorization: discovery, sign-in, or a
-	// rejected credential. Exit 4.
+	// CodeAuthFailed marks a failed authorization: discovery, sign-in, a
+	// rejected credential, or a 403 on the agent card. Exit 4.
 	CodeAuthFailed = "A2ACLI_ERR_AUTH_FAILED"
 	// CodeInternal marks an unexpected CLI-side failure, or any condition with
 	// no better code. Exit 1.
@@ -133,8 +133,15 @@ func CardResolution(err error) *Error {
 			Hint:    "check the agent is running and the --agent-card reference is correct",
 		}
 	}
+	code := CodeCardInvalid
+	// A 403 is the agent refusing the caller, not a bad card. A 401 stays
+	// card-invalid: oauthOffHint relies on it to point at OAuth.
+	var status *agentcard.ErrStatusNotOK
+	if errors.As(err, &status) && status.StatusCode == http.StatusForbidden {
+		code = CodeAuthFailed
+	}
 	return &Error{
-		Code:    CodeCardInvalid,
+		Code:    code,
 		Message: msg,
 		Exit:    4,
 		Hint:    cardInvalidHint(err),
