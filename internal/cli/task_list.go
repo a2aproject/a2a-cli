@@ -42,7 +42,7 @@ func newTaskListCmd(cfg *globalConfig) *cobra.Command {
 		Short: "List tasks",
 		Example: `  a2a task list -a https://agent.example.com
   a2a task list -a https://agent.example.com --status input-required
-  a2a task list -a https://agent.example.com --context <context-id> --limit 20`,
+  a2a task list -a https://agent.example.com --context-id <context-id> --limit 20`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			req := &a2a.ListTasksRequest{
@@ -93,7 +93,10 @@ func newTaskListCmd(cfg *globalConfig) *cobra.Command {
 	}
 
 	f := cmd.Flags()
+	f.StringVar(&contextID, "context-id", "", "Filter by context ID")
+	// --context was the flag's name before it matched --context-id on send and chat.
 	f.StringVar(&contextID, "context", "", "Filter by context ID")
+	_ = f.MarkDeprecated("context", "use --context-id instead")
 	f.StringVar(&status, "status", "", "Filter by task state")
 	f.IntVar(&limit, "limit", 0, "Page size")
 	f.StringVar(&pageToken, "page-token", "", "Pagination token")

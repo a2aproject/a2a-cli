@@ -24,7 +24,7 @@ Every message you send starts or continues a task. The `task` commands look at t
 ```bash
 a2a task list -a localhost:8080
 a2a task list -a localhost:8080 --status input-required
-a2a task list -a localhost:8080 --context <context-id> --since 2026-11-13T00:00:00Z --limit 20
+a2a task list -a localhost:8080 --context-id <context-id> --since 2026-11-13T00:00:00Z --limit 20
 ```
 
 ```text

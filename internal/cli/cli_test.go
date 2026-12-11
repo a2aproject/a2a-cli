@@ -1712,3 +1712,32 @@ another_flag: 123
 		})
 	}
 }
+
+// task list sends the context filter given with --context-id, the name send
+// and chat use, and still accepts the deprecated --context.
+func TestTaskListSendsContextID(t *testing.T) {
+	t.Parallel()
+	for _, flag := range []string{"--context-id", "--context"} {
+		var mu sync.Mutex
+		var got []string
+		mux := http.NewServeMux()
+		server := httptest.NewServer(mux)
+		t.Cleanup(server.Close)
+		mux.Handle(a2asrv.WellKnownAgentCardPath, a2asrv.NewStaticAgentCardHandler(newAgentCard(server.URL, a2a.AgentCapabilities{})))
+		mux.HandleFunc("/tasks", func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			got = append(got, r.URL.Query().Get("contextId"))
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"tasks":[]}`))
+		})
+
+		mustRunCMD(t, "task", "list", "-a", server.URL, flag, "ctx-a")
+
+		mu.Lock()
+		if len(got) != 1 || got[0] != "ctx-a" {
+			t.Errorf("task list %s ctx-a sent contextId %q, want [\"ctx-a\"]", flag, got)
+		}
+		mu.Unlock()
+	}
+}
