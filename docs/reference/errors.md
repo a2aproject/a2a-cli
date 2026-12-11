@@ -100,6 +100,8 @@ The card request got a response, but it was not `200 OK` or the body was not a c
 | 5xx | `the agent failed to serve its card, check its logs or retry` |
 | Other status, or a body that does not parse | `check the --agent-card reference (host, full card URL, or local file path)` |
 
+A 403 exits 4 too, with the code `A2ACLI_ERR_AUTH_FAILED`: the agent refused the caller, the card itself may be fine.
+
 ```text
 Error: failed to resolve agent card: card request failed, status: 404 Not Found
 hint: check the --agent-card reference (host, full card URL, or local file path)

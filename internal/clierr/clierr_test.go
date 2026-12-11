@@ -245,9 +245,9 @@ func TestCardResolution(t *testing.T) {
 			wantHint: "pass or check credentials (--auth, --svc-param or --credential-helper); if the agent uses OAuth, run `a2a auth login` and retry with --oauth auto",
 		},
 		{
-			name:     "forbidden card request asks for credentials",
+			name:     "forbidden card request is an auth failure",
 			err:      &agentcard.ErrStatusNotOK{StatusCode: 403, Status: "403 Forbidden"},
-			wantCode: CodeCardInvalid,
+			wantCode: CodeAuthFailed,
 			wantExit: 4,
 			wantHint: "pass or check credentials (--auth, --svc-param or --credential-helper); if the agent uses OAuth, run `a2a auth login` and retry with --oauth auto",
 		},
