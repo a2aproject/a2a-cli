@@ -120,11 +120,18 @@ func sendChatMessage(ctx context.Context, cfg *globalConfig, client *a2aclient.C
 
 	ctx, cancel := context.WithTimeout(ctx, cfg.timeout)
 	defer cancel()
+	outcome := &taskOutcome{}
 	result, err := client.SendMessage(ctx, req)
 	if err != nil {
 		return fmt.Errorf("failed to send message: %w", err)
 	}
-	return cfg.handleEvent(result)
+	outcome.observe(result)
+	if err := cfg.handleEvent(result); err != nil {
+		return err
+	}
+	// A turn that ends failed, rejected or canceled is reported the same way in
+	// both modes; the streaming path returns the outcome error too.
+	return outcome.err()
 }
 
 // stdioIsTerminal reports whether both standard input and output are terminals.
