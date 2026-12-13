@@ -118,8 +118,8 @@ func AuthFailed(msg string, cause error) *Error {
 // TaskFailed builds an error for a task that ended in TASK_STATE_FAILED, so a
 // script can tell a failed task from a successful one by the exit code.
 func TaskFailed(taskID string) *Error {
-	return taskEnded(CodeTaskFailed, 6, "failed", taskID,
-		"run `a2a task get <task-id> --history 10` to see the agent's error")
+	hint := "run `a2a task get " + strconv.Quote(taskID) + " --history 10` to see the agent's error"
+	return taskEnded(CodeTaskFailed, 6, "failed", taskID, hint)
 }
 
 // TaskRejected builds an error for a task the agent refused with
