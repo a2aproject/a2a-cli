@@ -41,7 +41,7 @@ The flags of each command bind the same way, through `A2ACLI_<NAME>` or the flag
 | Flag | Environment variable | Commands |
 | --- | --- | --- |
 | `--async` | `A2ACLI_ASYNC` | `send` |
-| `--context-id` | `A2ACLI_CONTEXT_ID` | `send`, `chat` |
+| `--context-id` | `A2ACLI_CONTEXT_ID` | `send`, `chat`, `task list` |
 | `--task-id` | `A2ACLI_TASK_ID` | `send`, `chat` |
 | `--history` | `A2ACLI_HISTORY` | `send`, `task get`, `task list` |
 | `--poll-interval` | `A2ACLI_POLL_INTERVAL` | `send`, `chat`, `task get` |
@@ -50,7 +50,7 @@ The flags of each command bind the same way, through `A2ACLI_<NAME>` or the flag
 | `--text-part`, `--file-part`, `--data-part`, `--media-type` | `A2ACLI_TEXT_PART`, ... | `send` |
 | `--metadata` | `A2ACLI_METADATA` | `send`, `task cancel` |
 | `--wait` | `A2ACLI_WAIT` | `task get` |
-| `--context`, `--status`, `--since`, `--with-artifacts` | `A2ACLI_CONTEXT`, ... | `task list` |
+| `--status`, `--since`, `--with-artifacts` | `A2ACLI_STATUS`, ... | `task list` |
 | `--limit`, `--page-token` | `A2ACLI_LIMIT`, `A2ACLI_PAGE_TOKEN` | `task list`, `task push-config list` |
 | `--url`, `--id`, `--token`, `--auth-scheme`, `--auth-credentials` | `A2ACLI_URL`, ... | `task push-config create` |
 | `--extended` | `A2ACLI_EXTENDED` | `card get` |
@@ -58,6 +58,7 @@ The flags of each command bind the same way, through `A2ACLI_<NAME>` or the flag
 | `--device`, `--scope` | `A2ACLI_DEVICE`, `A2ACLI_SCOPE` | `auth login` |
 | `--all` | `A2ACLI_ALL` | `auth logout` |
 | `--no-descriptions` | `A2ACLI_NO_DESCRIPTIONS` | `completion` subcommands |
+
 | `--discovery`, `--discovery-allow-host`, `--discovery-scan-tools`, `--discovery-wait` | `A2ACLI_DISCOVERY`, ... | `hook`; see [Coding Agents](../guide/coding-agents.md#contacts-and-agent-discovery). `discovery`, `discovery-allow-host` and `discovery-wait` are not read from a discovered `.env`. |
 
 `--stream` is never read from configuration. The [command reference](commands/a2a.md) describes each flag.
