@@ -71,14 +71,14 @@ a2a task list [flags]
 ```bash
 a2a task list -a https://agent.example.com
 a2a task list -a https://agent.example.com --status input-required
-a2a task list -a https://agent.example.com --context <context-id> --limit 20
+a2a task list -a https://agent.example.com --context-id <context-id> --limit 20
 ```
 
 **Flags**
 
 | Flag | Default | Description |
 |---|---|---|
-| `--context string` |  | Filter by context ID |
+| `--context-id string` |  | Filter by context ID |
 | `--history int` |  | Include up to n history messages per task |
 | `--limit int` |  | Page size |
 | `--page-token string` |  | Pagination token |

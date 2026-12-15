@@ -25,6 +25,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1710,5 +1711,86 @@ another_flag: 123
 				t.Fatalf("config show values wrong result (-want +got) diff = %s", diff)
 			}
 		})
+	}
+}
+
+// task list sends the context filter given with --context-id, the name send
+// and chat use, and still accepts the deprecated --context.
+func TestTaskListSendsContextID(t *testing.T) {
+	t.Parallel()
+	for _, flag := range []string{"--context-id", "--context"} {
+		var mu sync.Mutex
+		var got []string
+		mux := http.NewServeMux()
+		server := httptest.NewServer(mux)
+		t.Cleanup(server.Close)
+		mux.Handle(a2asrv.WellKnownAgentCardPath, a2asrv.NewStaticAgentCardHandler(newAgentCard(server.URL, a2a.AgentCapabilities{})))
+		mux.HandleFunc("/tasks", func(w http.ResponseWriter, r *http.Request) {
+			mu.Lock()
+			got = append(got, r.URL.Query().Get("contextId"))
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"tasks":[]}`))
+		})
+
+		mustRunCMD(t, "task", "list", "-a", server.URL, flag, "ctx-a")
+
+		mu.Lock()
+		if len(got) != 1 || got[0] != "ctx-a" {
+			t.Errorf("task list %s ctx-a sent contextId %q, want [\"ctx-a\"]", flag, got)
+		}
+		mu.Unlock()
+	}
+}
+
+// An environment variable must not override a flag given on the command line:
+// A2ACLI_CONTEXT_ID does not replace --context, and the deprecated alias is not
+// bound from A2ACLI_CONTEXT at all.
+func TestTaskListDeprecatedContextBeatsEnv(t *testing.T) {
+	t.Parallel()
+	var got []string
+	var mu sync.Mutex
+	mux := http.NewServeMux()
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	mux.Handle(a2asrv.WellKnownAgentCardPath, a2asrv.NewStaticAgentCardHandler(newAgentCard(server.URL, a2a.AgentCapabilities{})))
+	mux.HandleFunc("/tasks", func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		got = append(got, r.URL.Query().Get("contextId"))
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"tasks":[]}`))
+	})
+	env := map[string]string{"A2ACLI_CONTEXT_ID": "ctx-env", "A2ACLI_CONTEXT": "ctx-old"}
+	loader := cfgLoaderFunc(func(clicfg.LoadOpts) (*clicfg.Store, error) {
+		return clicfg.Load(clicfg.LoadOpts{LookupEnv: func(k string) (string, bool) {
+			v, ok := env[k]
+			return v, ok
+		}})
+	})
+
+	if _, err := runCMDWithConfig(t, deps{poller: polling.Stream, cfgLoader: loader}, "task", "list", "-a", server.URL, "--context", "ctx-flag"); err != nil {
+		t.Fatalf("task list --context ctx-flag: %v", err)
+	}
+	if _, err := runCMDWithConfig(t, deps{poller: polling.Stream, cfgLoader: loader}, "task", "list", "-a", server.URL); err != nil {
+		t.Fatalf("task list: %v", err)
+	}
+	if _, err := runCMDWithConfig(t, deps{poller: polling.Stream, cfgLoader: loader}, "task", "list", "-a", server.URL, "--context-id", "ctx-id"); err != nil {
+		t.Fatalf("task list --context-id ctx-id: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if want := []string{"ctx-flag", "ctx-env", "ctx-id"}; !slices.Equal(got, want) {
+		t.Errorf("contextId sent = %q, want %q", got, want)
+	}
+}
+
+func TestTaskListRejectsEmptyContextID(t *testing.T) {
+	t.Parallel()
+	_, err := runCMD(t, "task", "list", "-a", "http://127.0.0.1:1", "--context-id", "")
+	var ce *clierr.Error
+	if !errors.As(err, &ce) || ce.Code != clierr.CodeUsage || ce.Message != "empty --context-id value" {
+		t.Fatalf("task list --context-id \"\" error = %v, want usage error %q", err, "empty --context-id value")
 	}
 }

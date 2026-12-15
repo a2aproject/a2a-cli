@@ -45,7 +45,7 @@ type FlagBinding struct {
 }
 
 // Bind fills every eligible flag that was not set on the command line from
-// the configuration store. It records and returns how each flag was resolved.
+// the configuration store. Deprecated flags are not filled. It records and returns how each flag was resolved.
 func Bind(flags *pflag.FlagSet, store *Store) ([]FlagBinding, error) {
 	var bindings []FlagBinding
 	var errs []error
@@ -53,6 +53,11 @@ func Bind(flags *pflag.FlagSet, store *Store) ([]FlagBinding, error) {
 	flags.VisitAll(func(f *pflag.Flag) {
 		switch f.Name { // flags that must come from an explicit command-line flag
 		case "stream", "help", "version", "config":
+			return
+		}
+		// A deprecated alias shares its variable with the flag that replaced it, so
+		// filling it would overwrite an explicit value given under the other name.
+		if f.Deprecated != "" {
 			return
 		}
 

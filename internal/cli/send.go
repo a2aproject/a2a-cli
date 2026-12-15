@@ -242,7 +242,7 @@ func parseRequestPayload(ref string) (*a2a.SendMessageRequest, error) {
 // comes from an unset shell variable, instead of starting a new task.
 func rejectEmptyIDs(cmd *cobra.Command) error {
 	for _, name := range []string{"task-id", "context-id"} {
-		if f := cmd.Flags().Lookup(name); f.Changed && f.Value.String() == "" {
+		if f := cmd.Flags().Lookup(name); f != nil && f.Changed && f.Value.String() == "" {
 			return clierr.Usage(fmt.Sprintf("empty --%s value", name))
 		}
 	}

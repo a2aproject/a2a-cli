@@ -28,13 +28,14 @@ import (
 
 func newTaskListCmd(cfg *globalConfig) *cobra.Command {
 	var (
-		contextID     string
-		status        string
-		limit         int
-		pageToken     string
-		history       int
-		since         string
-		withArtifacts bool
+		contextID       string
+		legacyContextID string
+		status          string
+		limit           int
+		pageToken       string
+		history         int
+		since           string
+		withArtifacts   bool
 	)
 
 	cmd := &cobra.Command{
@@ -42,9 +43,15 @@ func newTaskListCmd(cfg *globalConfig) *cobra.Command {
 		Short: "List tasks",
 		Example: `  a2a task list -a https://agent.example.com
   a2a task list -a https://agent.example.com --status input-required
-  a2a task list -a https://agent.example.com --context <context-id> --limit 20`,
+  a2a task list -a https://agent.example.com --context-id <context-id> --limit 20`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := rejectEmptyIDs(cmd); err != nil {
+				return err
+			}
+			if cmd.Flags().Changed("context") {
+				contextID = legacyContextID
+			}
 			req := &a2a.ListTasksRequest{
 				Tenant:           cfg.tenant,
 				ContextID:        contextID,
@@ -93,7 +100,12 @@ func newTaskListCmd(cfg *globalConfig) *cobra.Command {
 	}
 
 	f := cmd.Flags()
-	f.StringVar(&contextID, "context", "", "Filter by context ID")
+	f.StringVar(&contextID, "context-id", "", "Filter by context ID")
+	// --context was the flag's name before it matched --context-id on send and chat.
+	// It has its own variable: Bind may fill --context-id from A2ACLI_CONTEXT_ID,
+	// and that must not override a --context given on the command line.
+	f.StringVar(&legacyContextID, "context", "", "Filter by context ID")
+	_ = f.MarkDeprecated("context", "use --context-id instead")
 	f.StringVar(&status, "status", "", "Filter by task state")
 	f.IntVar(&limit, "limit", 0, "Page size")
 	f.StringVar(&pageToken, "page-token", "", "Pagination token")
