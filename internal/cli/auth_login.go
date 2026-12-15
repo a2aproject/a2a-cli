@@ -61,7 +61,12 @@ or CIMD URL>","scopes":[...]}, and in config files as a list of such objects.
 "omit_resource":true leaves the RFC 8707 resource parameter out, for servers
 that reject it.
 When none matches a server that supports Client ID Metadata Documents, a2a uses
-` + oauthstore.DefaultClientID + `.`,
+` + oauthstore.DefaultClientID + `.
+For agents that advertise Google OpenID Connect
+(https://accounts.google.com/.well-known/openid-configuration), a2a uses its
+built-in Google OAuth client unless --oauth-clients configures one for
+https://accounts.google.com. When the agent also advertises RFC 8693 token
+exchange, a2a exchanges the Google ID token for an agent-scoped access token.`,
 		Example: `  a2a auth login https://agent.example.com
   a2a auth login https://agent.example.com --device
   a2a auth login https://agent.example.com --scope a2a.invoke
@@ -128,13 +133,21 @@ func (g *globalConfig) loginRequirement(ctx context.Context) (*oauth.Requirement
 	defer cancel()
 
 	stored := g.oauth
+	storedGoogle := g.googleOIDC
+	memStore := oauth.NewMemoryStore()
 	g.oauth = &oauth.Manager{
 		Clients:         stored.Clients,
 		DefaultClientID: stored.DefaultClientID,
 		HTTPClient:      stored.HTTPClient,
-		Store:           oauth.NewMemoryStore(),
+		Store:           memStore,
 	}
-	defer func() { g.oauth = stored }()
+	if storedGoogle != nil {
+		g.googleOIDC = storedGoogle.WithStore(memStore, nil)
+	}
+	defer func() {
+		g.oauth = stored
+		g.googleOIDC = storedGoogle
+	}()
 
 	probe := &loginProbe{}
 	client, err := newAgentClient(ctx, g, a2aclient.WithCallInterceptors(probe))

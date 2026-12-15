@@ -26,6 +26,8 @@ builds:
       - -X github.com/a2aproject/a2a-cli/internal/cli.version={{ .Version }}
       - -X github.com/a2aproject/a2a-cli/internal/cli.commit={{ .FullCommit }}
       - -X github.com/a2aproject/a2a-cli/internal/cli.date={{ .Date }}
+      - -X github.com/a2aproject/a2a-cli/internal/googleoidc.ClientID={{ index .Env "GOOGLE_OAUTH_CLIENT_ID" }}
+      - -X github.com/a2aproject/a2a-cli/internal/googleoidc.ClientSecret={{ index .Env "GOOGLE_OAUTH_CLIENT_SECRET" }}
     goos:
       - linux
       - darwin
