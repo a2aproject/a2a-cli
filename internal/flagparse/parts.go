@@ -109,14 +109,27 @@ func (s partSpec) toPart() (*a2a.Part, error) {
 // buildFilePart turns a --file-part value into a Part: a local filesystem path
 // is inlined as raw bytes, while a URL is passed by reference.
 func buildFilePart(ref, mediaType string) (*a2a.Part, error) {
-	if u, err := url.Parse(ref); err == nil {
+	path := strings.TrimPrefix(ref, "file://")
+	// Legacy Windows drive paths can contain literal URL delimiters.
+	if u, err := url.Parse(ref); err == nil && filepath.VolumeName(path) == "" {
 		switch strings.ToLower(u.Scheme) {
 		case "http", "https", "s3", "gs", "ftp", "ftps":
 			return a2a.NewFileURLPart(a2a.URL(ref), mediaType), nil
+		case "file":
+			if u.Opaque != "" {
+				break
+			}
+			path = u.Path
+			if u.Host != "" && !strings.EqualFold(u.Host, "localhost") {
+				return nil, clierr.Usage(fmt.Sprintf("--file-part %q: file URL must refer to the local host", ref))
+			}
+			if filepath.Separator == '\\' && strings.HasPrefix(path, "/") && filepath.VolumeName(path[1:]) != "" {
+				path = path[1:]
+			}
+			path = filepath.FromSlash(path)
 		}
 	}
 
-	path := strings.TrimPrefix(ref, "file://")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, clierr.Usage(fmt.Sprintf("reading --file-part %q: %v", ref, err))

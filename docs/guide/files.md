@@ -9,7 +9,7 @@ a2a send -a localhost:8080 --text-part "Summarize this" --file-part ./report.pdf
 a2a send -a localhost:8080 --file-part https://example.com/spec.pdf --media-type application/pdf
 ```
 
-A local file goes with its bytes, base name and a media type guessed from its extension; `--media-type` right after it overrides the guess. A URL goes as a reference, and the agent fetches it if it can. See [Messages](messages.md).
+A local file goes with its bytes, base name and a media type guessed from its extension; `--media-type` right after it overrides the guess. Local `file://` URLs are also read inline, including percent-encoded names such as `file:///home/you/report%20%232.pdf` and Windows drive paths such as `file:///C:/reports/report%20%232.pdf`. An empty host or `localhost` refers to this machine; other file URL hosts are rejected. Remote URLs such as `https://` go as references, and the agent fetches them if it can. See [Messages](messages.md).
 
 ## Save returned files
 

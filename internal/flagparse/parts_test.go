@@ -15,10 +15,16 @@
 package flagparse
 
 import (
+	"errors"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/a2aproject/a2a-cli/internal/clierr"
+	"github.com/a2aproject/a2a-go/v2/a2a"
+	"github.com/google/go-cmp/cmp"
 	"github.com/spf13/pflag"
 )
 
@@ -132,5 +138,72 @@ func TestPartsMediaTypeWithoutPrecedingFlagErrors(t *testing.T) {
 	p.Attach(fs)
 	if err := fs.Parse([]string{"--media-type", "text/plain"}); err == nil {
 		t.Fatal("fs.Parse(--media-type with no preceding part) error = nil, want error")
+	}
+}
+
+func TestPartsParseLocalFileReferences(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		host      string
+		asURL     bool
+		prefix    bool
+		slashPath bool
+	}{
+		{name: "literal path"},
+		{name: "legacy file prefix", prefix: true},
+		{name: "legacy slash file prefix", prefix: true, slashPath: true},
+		{name: "file URL", asURL: true},
+		{name: "localhost file URL", asURL: true, host: "localhost"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			filename := "report # 100% + café.txt"
+			if tc.slashPath {
+				filename = "report.txt"
+			}
+			path := filepath.Join(t.TempDir(), filename)
+			if err := os.WriteFile(path, []byte("attachment"), 0o600); err != nil {
+				t.Fatalf("os.WriteFile() error = %v", err)
+			}
+			ref := path
+			if tc.prefix {
+				ref = "file://" + path
+				if tc.slashPath {
+					ref = "file://" + filepath.ToSlash(path)
+				}
+			}
+			if tc.asURL {
+				urlPath := filepath.ToSlash(path)
+				if !strings.HasPrefix(urlPath, "/") {
+					urlPath = "/" + urlPath
+				}
+				ref = (&url.URL{Scheme: "file", Host: tc.host, Path: urlPath}).String()
+			}
+			got, err := parseParts(t, "--file-part", ref, "--media-type", "text/plain").Parse()
+			if err != nil {
+				t.Fatalf("Parts.Parse() error = %v, want nil", err)
+			}
+			part := a2a.NewRawPart([]byte("attachment"))
+			part.Filename = filepath.Base(path)
+			part.MediaType = "text/plain"
+			if diff := cmp.Diff([]*a2a.Part{part}, got); diff != "" {
+				t.Fatalf("Parts.Parse() wrong result (-want +got) diff = %s", diff)
+			}
+		})
+	}
+}
+
+func TestPartsParseInvalidFileURLs(t *testing.T) {
+	t.Parallel()
+	for _, ref := range []string{"file:///bad%zz.txt", "file://remote.example/report.txt", "file:///missing-file-part.txt"} {
+		t.Run(ref, func(t *testing.T) {
+			t.Parallel()
+			_, err := parseParts(t, "--file-part", ref).Parse()
+			var usage *clierr.Error
+			if !errors.As(err, &usage) || usage.Code != clierr.CodeUsage {
+				t.Fatalf("Parts.Parse() error = %v, want usage error", err)
+			}
+		})
 	}
 }

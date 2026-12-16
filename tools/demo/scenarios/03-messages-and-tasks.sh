@@ -47,7 +47,7 @@ scene() {
   say B "Step 1: a message with parts"
   run B 'a2a send \
   --text-part "Check this order against the notes, and say whether it can ship." \
-  --file-part notes.txt \
+  --file-part "file://$PWD/notes.txt" \
   --data-part order.json'
   expect_status B completed
   pause 3

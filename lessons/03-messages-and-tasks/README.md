@@ -32,7 +32,7 @@ a2a send \
   --data-part order.json
 ```
 
-`--file-part notes.txt` reads the file and sends its bytes, with `notes.txt` as its name and `text/plain` as its media type, guessed from the extension. A URL in its place, such as `--file-part https://example.com/spec.pdf`, is sent as a link for the agent to fetch.
+`--file-part notes.txt` reads the file and sends its bytes, with `notes.txt` as its name and `text/plain` as its media type, guessed from the extension. A local file URL, such as `--file-part "file://$PWD/notes.txt"`, does the same; URL-encode special characters in its path (`%20` for a space, `%23` for `#`, and `%25` for `%`). A remote URL in its place, such as `--file-part https://example.com/spec.pdf`, is sent as a link for the agent to fetch.
 
 `--data-part order.json` sends the file's JSON as structured data. It also takes the JSON itself:
 
