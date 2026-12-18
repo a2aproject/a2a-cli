@@ -33,6 +33,10 @@ builds:
     goarch:
       - amd64
       - arm64
+    ignore:
+      # No Intel macOS build.
+      - goos: darwin
+        goarch: amd64
 
 archives:
   - id: a2a

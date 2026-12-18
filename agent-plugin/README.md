@@ -9,7 +9,7 @@ An [Agent Plugin](https://agent-plugins.org/) that teaches an AI agent to drive 
 
 The plugin carries the agent-facing skill and hooks only. Install `a2a` separately:
 
-- **Homebrew (macOS / Linux):** `brew tap a2aproject/a2a-cli https://github.com/a2aproject/a2a-cli && brew install a2a`
+- **Homebrew (macOS Apple silicon / Linux):** `brew tap a2aproject/a2a-cli https://github.com/a2aproject/a2a-cli && brew install a2a`
 - **WinGet (Windows):** `winget install a2aproject.a2acli`
 - **Prebuilt binary:** download from the [latest release](https://github.com/a2aproject/a2a-cli/releases/latest) and put `a2a` on your `PATH`.
 

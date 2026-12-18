@@ -274,7 +274,7 @@ ai_catalog_tool() {
       case "$(uname -s)/$(uname -m)" in
         Linux/x86_64) asset="ai-catalog-linux-amd64-musl" ;;
         Linux/aarch64) asset="ai-catalog-linux-arm64-musl" ;;
-        Darwin/x86_64) asset="ai-catalog-darwin-amd64" ;;
+        Darwin/x86_64) die "no prebuilt ai-catalog for Intel macOS; build it with: cargo install ai-catalog-cli" ;;
         Darwin/arm64) asset="ai-catalog-darwin-arm64" ;;
         *) die "no prebuilt ai-catalog for $(uname -s)/$(uname -m); install ai-catalog" ;;
       esac

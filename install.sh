@@ -159,6 +159,9 @@ main() {
   local os arch tag version base_url archive_name dest_dir
   os="$(detect_os)"
   arch="$(detect_arch)"
+  if [ "$os" = "darwin" ] && [ "$arch" = "amd64" ]; then
+    err "there is no prebuilt macOS Intel binary; build from source with: go install github.com/a2aproject/a2a-cli@latest (installs as a2a-cli)"
+  fi
   tag="$(resolve_tag)"
   version="${tag#v}"
   archive_name="a2a_${version}_${os}_${arch}.tar.gz"

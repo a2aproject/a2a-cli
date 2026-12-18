@@ -46,7 +46,7 @@ The skill drives the `a2a` binary and does not install it. Confirm it is on your
 PATH with `a2a version`; if that fails, install it by the method that fits your
 platform:
 
-- **Homebrew (macOS / Linux):**
+- **Homebrew (macOS Apple silicon / Linux):**
 
   ```bash
   brew tap a2aproject/a2a-cli https://github.com/a2aproject/a2a-cli

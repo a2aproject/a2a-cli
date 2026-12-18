@@ -25,7 +25,7 @@ Built on [A2A Protocol v1.0](https://a2a-protocol.org/v1.0.0/specification/), an
 
 ## Install
 
-Install on macOS or Linux:
+Install on macOS (Apple silicon) or Linux:
 
 ```bash
 brew tap a2aproject/a2a-cli https://github.com/a2aproject/a2a-cli

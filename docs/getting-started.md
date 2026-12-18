@@ -4,7 +4,7 @@ Install `a2a`, start an agent to talk to, and send it your first message.
 
 ## Install
 
-On macOS or Linux with Homebrew:
+On macOS (Apple silicon) or Linux with Homebrew:
 
 ```bash
 brew tap a2aproject/a2a-cli https://github.com/a2aproject/a2a-cli
@@ -30,7 +30,7 @@ go install github.com/a2aproject/a2a-cli@latest
 mv "$(command -v a2a-cli)" "$(dirname "$(command -v a2a-cli)")/a2a"
 ```
 
-Prebuilt archives for every platform are on the [releases page](https://github.com/a2aproject/a2a-cli/releases/latest).
+Prebuilt archives are on the [releases page](https://github.com/a2aproject/a2a-cli/releases/latest). There is no Intel macOS build: use `go install` there.
 
 Check the install:
 
