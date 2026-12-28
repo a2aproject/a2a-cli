@@ -28,7 +28,7 @@ func newPushConfigGetCmd(cfg *globalConfig) *cobra.Command {
 		Use:     "get <task-id> <config-id>",
 		Short:   "Get a task's push-notification configuration",
 		Example: `  a2a task push-config get -a https://agent.example.com <task-id> <config-id>`,
-		Args:    cobra.ExactArgs(2),
+		Args:    taskIDArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := context.WithTimeout(cmd.Context(), cfg.timeout)
 			defer cancel()

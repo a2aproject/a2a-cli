@@ -10,6 +10,8 @@ Every message you send starts or continues a task. The `task` commands look at t
 | `a2a task subscribe <id>` | Streams the events of a running task. |
 | `a2a task cancel <id>` | Asks the agent to cancel a task. |
 
+When passing a task ID from a shell variable, check that it is set. An empty ID stops the command before it contacts the agent.
+
 ## States
 
 | State | Meaning |

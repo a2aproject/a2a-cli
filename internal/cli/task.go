@@ -15,6 +15,8 @@
 package cli
 
 import (
+	"fmt"
+
 	"github.com/spf13/cobra"
 )
 
@@ -31,4 +33,16 @@ func newTaskCmd(cfg *globalConfig) *cobra.Command {
 		newTaskPushConfigCmd(cfg),
 	)
 	return cmd
+}
+
+func taskIDArgs(count int) cobra.PositionalArgs {
+	return cobra.MatchAll(cobra.ExactArgs(count), func(_ *cobra.Command, args []string) error {
+		if args[0] == "" {
+			return fmt.Errorf("empty task ID")
+		}
+		if len(args) == 2 && args[1] == "" {
+			return fmt.Errorf("empty push config ID")
+		}
+		return nil
+	})
 }

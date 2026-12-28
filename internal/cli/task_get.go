@@ -42,7 +42,7 @@ func newTaskGetCmd(cfg *globalConfig) *cobra.Command {
 		Example: `  a2a task get -a https://agent.example.com <task-id>
   a2a task get -a https://agent.example.com <task-id> --history 10 -o json
   a2a task get -a https://agent.example.com <task-id> --wait --timeout 5m`,
-		Args: cobra.ExactArgs(1),
+		Args: taskIDArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := context.WithTimeout(cmd.Context(), cfg.timeout)
 			defer cancel()
