@@ -9,6 +9,8 @@ An agent that supports push notifications posts task updates to a webhook URL yo
 | `a2a task push-config get <task-id> <config-id>` | Prints one. |
 | `a2a task push-config delete <task-id> <config-id>` | Removes one. |
 
+Task IDs and configuration IDs passed as positional arguments must be nonempty. The CLI checks them before contacting the agent.
+
 ```bash
 a2a task push-config create -a localhost:8080 01a1d530-53cf-74b7-a36c-af9ea1df605e \
   --url https://hooks.example.com/a2a \

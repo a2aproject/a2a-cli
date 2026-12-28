@@ -33,7 +33,7 @@ func newTaskSubscribeCmd(cfg *globalConfig) *cobra.Command {
 			"sending events is followed for as long as it runs.",
 		Example: `  a2a task subscribe -a https://agent.example.com <task-id>
   a2a task subscribe -a https://agent.example.com <task-id> -o jsonl`,
-		Args: cobra.ExactArgs(1),
+		Args: taskIDArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx := withServiceParams(cmd.Context(), cfg)
 			ctx, debounceTimeout := utils.WithInactivityTimeout(ctx, cfg.timeout)
